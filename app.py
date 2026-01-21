@@ -15,11 +15,9 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 def read_file(path):
     if path.endswith(".txt"):
         return open(path, "r", encoding="utf-8", errors="ignore").read()
-
     if path.endswith(".docx"):
         doc = Document(path)
         return "\n".join(p.text for p in doc.paragraphs)
-
     if path.endswith(".pdf"):
         text = ""
         with open(path, "rb") as f:
@@ -27,7 +25,6 @@ def read_file(path):
             for p in reader.pages:
                 text += p.extract_text() or ""
         return text
-
     return ""
 
 # ---------------- DIFF LOGIC ----------------
@@ -42,15 +39,12 @@ def generate_diff(a, b):
         if tag == "equal":
             left.append(" ".join(a_w[i1:i2]))
             right.append(" ".join(b_w[j1:j2]))
-
         elif tag == "delete":
             changed += i2 - i1
             left.append(f"<del>{html.escape(' '.join(a_w[i1:i2]))}</del>")
-
         elif tag == "insert":
             changed += j2 - j1
             right.append(f"<ins>{html.escape(' '.join(b_w[j1:j2]))}</ins>")
-
         elif tag == "replace":
             changed += max(i2 - i1, j2 - j1)
             left.append(f"<del>{html.escape(' '.join(a_w[i1:i2]))}</del>")
@@ -75,18 +69,17 @@ def create_pdf(o, m, pct):
     return buf
 
 # ---------------- UI ----------------
-HTML = """ (YOUR SAME HTML – NO CHANGE HERE) """
+HTML = """ (YOUR HTML TEMPLATE HERE) """
 
 LAST = {}
 
+# ---------------- ROUTES ----------------
 @app.route("/", methods=["GET","POST"])
 def home():
     left = right = pct = None
-
     if request.method == "POST":
         f1, f2 = request.files["file1"], request.files["file2"]
         p1, p2 = os.path.join(UPLOAD_FOLDER, f1.filename), os.path.join(UPLOAD_FOLDER, f2.filename)
-
         f1.save(p1)
         f2.save(p2)
 
@@ -104,6 +97,15 @@ def home():
 def download():
     pdf = create_pdf(LAST["o"], LAST["m"], LAST["p"])
     return send_file(pdf, as_attachment=True, download_name="comparison.pdf")
+
+# -------------- HEALTH CHECKS ----------------
+@app.route('/health')
+def health():
+    return {'status': 'ok'}, 200
+
+@app.route('/ping')
+def ping():
+    return 'pong', 200
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
